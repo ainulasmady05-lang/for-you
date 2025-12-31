@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Psycho Heart Reveal</title>
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  background: black;
+  font-family: Arial, sans-serif;
+}
+#start-btn {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 20px 40px;
+  font-size: 24px;
+  color: white;
+  background: #ff4d4d;
+  border: none;
+  border-radius: 15px;
+  cursor: pointer;
+  z-index: 1000;
+  box-shadow: 0 0 20px #ff4d4d;
+}
+canvas {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+}
+.name {
+  position: absolute;
+  font-weight: bold;
+  font-size: 24px;
+  color: #ffffff;
+  text-shadow: 0 0 10px #ffffff, 0 0 20px #ffffff, 0 0 30px #ffffff;
+  pointer-events: none;
+  white-space: nowrap;
+  transform-origin: center center;
+  z-index: 2;
+}
+</style>
+</head>
+<body>
+<button id="start-btn">Touch Here ❤️</button>
+<canvas id="heartCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById("heartCanvas");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+const centerX = canvas.width/2;
+const centerY = canvas.height/2;
+
+// Heart lines
+const totalLines = 150;
+let currentLine = 0;
+let lines = [];
+for(let i=0;i<totalLines;i++){
+  lines.push({x: centerX, y: centerY});
+}
+
+// Heart function
+function heartPoint(t, scale=15){
+  const x = scale*16*Math.pow(Math.sin(t),3);
+  const y = -scale*(13*Math.cos(t) -5*Math.cos(2*t) -2*Math.cos(3*t)-Math.cos(4*t));
+  return {x,y};
+}
+
+// Sparkles
+const particles = [];
+for(let i=0;i<100;i++){
+  particles.push({
+    x: Math.random()*canvas.width,
+    y: Math.random()*canvas.height,
+    size: Math.random()*3+1,
+    speedX: (Math.random()-0.5)*3,
+    speedY: (Math.random()-0.5)*3,
+    opacity: Math.random()*0.8+0.2
+  });
+}
+
+// Floating ASH divs
+const names = [];
+const nameCount = 30;
+for(let i=0;i<nameCount;i++){
+  const div = document.createElement('div');
+  div.className = 'name';
+  div.textContent = 'ASH';
+  div.style.left = Math.random()*window.innerWidth + 'px';
+  div.style.top = -Math.random()*window.innerHeight + 'px';
+  div.speedY = 0.5 + Math.random()*1.2;
+  div.scale = 0.7 + Math.random()*0.6;
+  document.body.appendChild(div);
+  names.push(div);
+}
+
+// Animate
+function animate(){
+  ctx.fillStyle = "rgba(0,0,0,0.15)";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  const pulse = 1 + 0.15*Math.sin(Date.now()/200);
+
+  if(currentLine < totalLines){
+    const t = (currentLine / totalLines) * 2 * Math.PI;
+    const pos = heartPoint(t,15);
+    lines[currentLine].targetX = centerX + pos.x;
+    lines[currentLine].targetY = centerY + pos.y;
+    currentLine++;
+  }
+
+  lines.forEach(line=>{
+    if(line.targetX!==undefined){
+      line.x += (line.targetX - line.x)*0.08;
+      line.y += (line.targetY - line.y)*0.08;
+    }
+    const grad = ctx.createLinearGradient(centerX, centerY, line.x, line.y);
+    grad.addColorStop(0,"#ffb6c1");
+    grad.addColorStop(0.5,"#ff4d4d");
+    grad.addColorStop(1,"#ffffff");
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 3 + Math.sin(Date.now()/100)*2;
+    ctx.shadowBlur = 25;
+    ctx.shadowColor = "rgba(255,77,77,0.9)";
+
+    ctx.beginPath();
+    ctx.moveTo(centerX,centerY);
+    ctx.lineTo(line.x*pulse - centerX*(pulse-1), line.y*pulse - centerY*(pulse-1));
+    ctx.stroke();
+
+    // mini dots
+    ctx.fillStyle = `rgba(255,0,0,${Math.random()*0.5+0.2})`;
+    ctx.beginPath();
+    ctx.arc(line.x + (Math.random()-0.5)*10, line.y + (Math.random()-0.5)*10, 2, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  // Meteor sparkles
+  particles.forEach(p=>{
+    ctx.strokeStyle = `rgba(255,255,255,${p.opacity})`;
+    ctx.beginPath();
+    ctx.moveTo(p.x,p.y);
+    ctx.lineTo(p.x - p.speedX*6, p.y - p.speedY*6);
+    ctx.stroke();
+
+    p.x += p.speedX;
+    p.y += p.speedY;
+
+    if(p.x<0)p.x=canvas.width;
+    if(p.x>canvas.width)p.x=0;
+    if(p.y<0)p.y=canvas.height;
+    if(p.y>canvas.height)p.y=0;
+  });
+
+  // Floating ASH
+  names.forEach(div=>{
+    let top = parseFloat(div.style.top);
+    top += div.speedY;
+    div.style.transform = `translateX(-50%) scale(${div.scale}) perspective(600px) rotateY(-20deg)`;
+    div.style.color = '#ffffff';
+
+    if(top > window.innerHeight){
+      top = -50;
+      div.style.left = Math.random()*window.innerWidth + 'px';
+      div.scale = 0.7 + Math.random()*0.6;
+    }
+    div.style.top = top + 'px';
+  });
+
+  requestAnimationFrame(animate);
+}
+
+// Button
+document.getElementById('start-btn').addEventListener('click',()=>{
+  document.getElementById('start-btn').style.display='none';
+  canvas.style.display='block';
+  animate();
+});
+</script>
+</body>
+</html>
